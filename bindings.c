@@ -57,6 +57,10 @@ static void activate_space(struct Seat *seat, struct Space *space) {
 
 	if (space->output->active != space) {
 		struct Space *tmp = space->output->active;
+		if (tmp->workspace)
+			river_workspace_v1_set_state(tmp->workspace, RIVER_WORKSPACE_V1_STATE_DEFAULT);
+		if (space->workspace)
+			river_workspace_v1_set_state(space->workspace, RIVER_WORKSPACE_V1_STATE_ACTIVE);
 		space->output->active = space;
 		collect_space(tmp);
 	}
@@ -265,7 +269,7 @@ extern void binding_activate_next_busy_space(struct Seat *seat, union Arg arg) {
 extern void binding_activate_next_idle_space(struct Seat *seat, union Arg arg) {
 	struct Space *space = next_space(seat->focused, idle_space);
 	if (space == NULL) {
-		space = create_space();
+		space = create_space_on_output(seat->focused->output);
 		wl_list_insert(wm.spaces.prev, &space->link);
 	}
 	activate_space(seat, space);
@@ -282,7 +286,7 @@ extern void binding_activate_prev_busy_space(struct Seat *seat, union Arg arg) {
 extern void binding_activate_prev_idle_space(struct Seat *seat, union Arg arg) {
 	struct Space *space = prev_space(seat->focused, idle_space);
 	if (space == NULL) {
-		space = create_space();
+		space = create_space_on_output(seat->focused->output);
 		wl_list_insert(&wm.spaces, &space->link);
 	}
 	activate_space(seat, space);
@@ -308,7 +312,7 @@ extern void binding_move_to_prev_space(struct Seat *seat, union Arg arg) {
 extern void binding_move_to_next_idle_space(struct Seat *seat, union Arg arg) {
 	struct Space *space = next_space(seat->focused, idle_space);
 	if (space == NULL) {
-		space = create_space();
+		space = create_space_on_output(seat->focused->output);
 		wl_list_insert(wm.spaces.prev, &space->link);
 	}
 	move_to_space(seat->focused->focused, space);
