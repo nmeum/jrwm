@@ -54,8 +54,9 @@ static void unfullscreen_window(struct Window *window) {
 extern void place_output(struct Output *output) {
 	struct Space *space;
 
-	// Set this output as the output for all spaces that don't have one yet.
-	// This is required for the river-workspace-v1 implementation.
+	// Use this output for all spaces that don't have one yet. This only
+	// happens if we where in a situation without any outputs (e.g., during
+	// TTY-switching) and is required for the river-workspace-v1 implementation.
 	wl_list_for_each(space, &wm.spaces, link) {
 		if (space->output == NULL) {
 			space->output = output;
@@ -86,7 +87,7 @@ extern void place_output(struct Output *output) {
 
 	// Fallback: make a new space to use!  This may cause problems
 	// with the "nth-space" bindings, but it's better than segfaults.
-	space = create_space_on_output(output);
+	space = create_space(output);
 	output->active = space;
 	wl_list_insert(&wm.spaces, &space->link);
 }
