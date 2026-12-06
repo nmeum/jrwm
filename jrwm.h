@@ -45,10 +45,11 @@ typedef uint8_t space_id;
 // Space for everything else to point at, and there SHOULD be at least one Space
 // per Output.
 struct Space {
-	struct wl_list link;                  // WindowManager.spaces
-	struct Output *output;                // May be null
-	struct Window *focused;               // May be null
-	struct river_workspace_v1 *workspace; // May be null
+	struct wl_list link;    // WindowManager.spaces
+	struct Window *focused; // May be null
+
+	struct Output *output;
+	struct river_workspace_v1 *workspace;
 
 	space_id id;
 	char *name;
@@ -69,6 +70,7 @@ struct Output {
 
 	struct Rect real, windowed;
 
+	space_id num_spaces;
 	struct Space *active;   // Non-null
 };
 
@@ -144,8 +146,7 @@ extern bool idle_space(struct Space *);
 extern bool busy_space(struct Space *);
 extern bool any_space(struct Space *);
 extern struct Output *active_on_output(struct Space *);
-extern struct Space *create_space(void);
-extern struct Space *create_space_on_output(struct Output *);
+extern struct Space *create_space(struct Output *);
 extern char *space_name(struct Space *);
 extern void collect_space(struct Space *);
 extern struct river_workspace_v1 *setup_workspace(struct Space *, struct Output *);

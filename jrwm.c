@@ -85,20 +85,13 @@ extern struct Output *active_on_output(struct Space *space) {
 	return NULL;
 }
 
-extern struct Space *create_space(void) {
-	static space_id id;
-
+extern struct Space *create_space(struct Output *output) {
 	struct Space *space = calloc(1, sizeof(struct Space));
-	space->id = ++id;
+	space->id = ++output->num_spaces;
 	space->layout = default_layout;
 	space->tiled_splitratio = tiled_splitratio;
 	space->tiled_max_depth = tiled_main_size;
 	space->name = space_name(space);
-	return space;
-}
-
-extern struct Space *create_space_on_output(struct Output *output) {
-	struct Space *space = create_space();
 	space->output = output;
 	space->workspace = setup_workspace(space, space->output);
 	return space;
@@ -394,9 +387,20 @@ static void wm_handle_output(void *data, struct river_window_manager_v1 *obj, st
 	struct Output *output = calloc(1, sizeof(struct Output));
 	output->obj = river_output;
 	output->ls = river_layer_shell_v1_get_output(layer_shell_v1, output->obj);
+	output->num_spaces = 0;
 
 	output->group = river_workspace_manager_v1_create_workspace_group(workspace_manager_v1, 0);
 	river_workspace_group_v1_output_add(output->group, output->obj);
+
+	// Pre-allocate static spaces
+	struct wl_list *spaces = &wm.spaces;
+	int i, sp = (static_spaces < 1 ? 1 : static_spaces);
+	for (i = 0; i < sp; i++) {
+		struct Space *space = create_space(output);
+		space->is_static = (i < static_spaces);
+		wl_list_insert(spaces, &space->link);
+		spaces = &space->link;
+	}
 
 	place_output(output);
 	river_output_v1_add_listener(output->obj, &river_output_listener, output);
@@ -514,16 +518,6 @@ static void wm_init(void) {
 	wl_list_init(&wm.windows);
 	wl_list_init(&wm.seats);
 	wl_list_init(&wm.spaces);
-
-	// Pre-allocate static spaces
-	struct wl_list *spaces = &wm.spaces;
-	int i, sp = (static_spaces < 1 ? 1 : static_spaces);
-	for (i = 0; i < sp; i++) {
-		struct Space *space = create_space();
-		space->is_static = (i < static_spaces);
-		wl_list_insert(spaces, &space->link);
-		spaces = &space->link;
-	}
 }
 
 

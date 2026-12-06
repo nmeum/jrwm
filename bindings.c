@@ -102,18 +102,23 @@ static struct Window *prev_window(struct Window *window, struct wl_list *list) {
 	return NULL;
 }
 
-static struct Space *nth_space(int n) {
+static struct Space *nth_space(struct Seat *seat, int n) {
 	int i = 0;
 	struct Space *space;
-	wl_list_for_each(space, &wm.spaces, link)
+	wl_list_for_each(space, &wm.spaces, link) {
+		if (space->output != seat->focused->output)
+			continue;
 		if ((++i) == n)
 			return space;
+	}
 	return NULL;
 }
 
-static struct Space *next_space(struct Space *space, bool (*filter)(struct Space *)) {
-	struct Space *target;
+static struct Space *next_space(struct Seat *seat, bool (*filter)(struct Space *)) {
+	struct Space *target, *space = seat->focused;
 	wl_list_for_each(target, &space->link, link) {
+		if (target->output != seat->focused->output)
+			continue;
 		if (&target->link == &wm.spaces)
 			continue;
 		if (filter(target))
@@ -122,9 +127,11 @@ static struct Space *next_space(struct Space *space, bool (*filter)(struct Space
 	return NULL;
 }
 
-static struct Space *prev_space(struct Space *space, bool (*filter)(struct Space *)) {
-	struct Space *target;
+static struct Space *prev_space(struct Seat *seat, bool (*filter)(struct Space *)) {
+	struct Space *target, *space = seat->focused;
 	wl_list_for_each_reverse(target, &space->link, link) {
+		if (target->output != seat->focused->output)
+			continue;
 		if (&target->link == &wm.spaces)
 			continue;
 		if (filter(target))
@@ -259,60 +266,60 @@ extern void binding_move_prev(struct Seat *seat, union Arg arg) {
 }
 
 extern void binding_activate_space(struct Seat *seat, union Arg arg) {
-	activate_space(seat, nth_space(arg.i));
+	activate_space(seat, nth_space(seat, arg.i));
 }
 
 extern void binding_activate_next_busy_space(struct Seat *seat, union Arg arg) {
-	activate_space(seat, next_space(seat->focused, busy_space));
+	activate_space(seat, next_space(seat, busy_space));
 }
 
 extern void binding_activate_next_idle_space(struct Seat *seat, union Arg arg) {
-	struct Space *space = next_space(seat->focused, idle_space);
+	struct Space *space = next_space(seat, idle_space);
 	if (space == NULL) {
-		space = create_space_on_output(seat->focused->output);
+		space = create_space(seat->focused->output);
 		wl_list_insert(wm.spaces.prev, &space->link);
 	}
 	activate_space(seat, space);
 }
 
 extern void binding_activate_next_space(struct Seat *seat, union Arg arg) {
-	activate_space(seat, next_space(seat->focused, any_space));
+	activate_space(seat, next_space(seat, any_space));
 }
 
 extern void binding_activate_prev_busy_space(struct Seat *seat, union Arg arg) {
-	activate_space(seat, prev_space(seat->focused, busy_space));
+	activate_space(seat, prev_space(seat, busy_space));
 }
 
 extern void binding_activate_prev_idle_space(struct Seat *seat, union Arg arg) {
-	struct Space *space = prev_space(seat->focused, idle_space);
+	struct Space *space = prev_space(seat, idle_space);
 	if (space == NULL) {
-		space = create_space_on_output(seat->focused->output);
+		space = create_space(seat->focused->output);
 		wl_list_insert(&wm.spaces, &space->link);
 	}
 	activate_space(seat, space);
 }
 
 extern void binding_activate_prev_space(struct Seat *seat, union Arg arg) {
-	activate_space(seat, prev_space(seat->focused, any_space));
+	activate_space(seat, prev_space(seat, any_space));
 }
 
 // Move the currently focused Window to the nth Space
 extern void binding_move_to_space(struct Seat *seat, union Arg arg) {
-	move_to_space(seat->focused->focused, nth_space(arg.i));
+	move_to_space(seat->focused->focused, nth_space(seat, arg.i));
 }
 
 extern void binding_move_to_next_space(struct Seat *seat, union Arg arg) {
-	move_to_space(seat->focused->focused, next_space(seat->focused, any_space));
+	move_to_space(seat->focused->focused, next_space(seat, any_space));
 }
 
 extern void binding_move_to_prev_space(struct Seat *seat, union Arg arg) {
-	move_to_space(seat->focused->focused, prev_space(seat->focused, any_space));
+	move_to_space(seat->focused->focused, prev_space(seat, any_space));
 }
 
 extern void binding_move_to_next_idle_space(struct Seat *seat, union Arg arg) {
-	struct Space *space = next_space(seat->focused, idle_space);
+	struct Space *space = next_space(seat, idle_space);
 	if (space == NULL) {
-		space = create_space_on_output(seat->focused->output);
+		space = create_space(seat->focused->output);
 		wl_list_insert(wm.spaces.prev, &space->link);
 	}
 	move_to_space(seat->focused->focused, space);
