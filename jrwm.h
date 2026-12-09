@@ -53,7 +53,6 @@ struct Space {
 
 	space_id id;
 	char *name;
-	bool is_static;         // Static spaces are never removed
 	float tiled_splitratio;
 	int tiled_max_depth;
 
@@ -95,6 +94,7 @@ struct Window {
 	// Information for the render sequence
 	struct Rect layout;
 
+	space_id last_space;
 	struct Space *space;    // Non-null
 };
 
@@ -110,7 +110,7 @@ struct Seat {
 	struct Window *entered; // This window has been entered
 
 	bool ls_focused;        // Layer shell surface has focus
-	struct Space *focused;  // Non-null
+	struct Space *focused;  // Maybe NULL
 };
 
 // Args and Binddefs are used to configure XkbBindings

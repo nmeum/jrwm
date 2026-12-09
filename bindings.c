@@ -62,7 +62,8 @@ static void activate_space(struct Seat *seat, struct Space *space) {
 		if (space->workspace)
 			river_workspace_v1_set_state(space->workspace, RIVER_WORKSPACE_V1_STATE_ACTIVE);
 		space->output->active = space;
-		collect_space(tmp);
+		if (idle_space(space))
+			collect_space(tmp);
 	}
 	seat->focused = space;
 }
@@ -73,6 +74,7 @@ static void move_to_space(struct Window *window, struct Space *space) {
 
 	replace_window(window);  // Sensible?
 	window->space = space;
+	window->last_space = window->space->id;
 	space->focused = window;
 }
 
@@ -106,7 +108,7 @@ static struct Space *nth_space(struct Seat *seat, int n) {
 	int i = 0;
 	struct Space *space;
 	wl_list_for_each(space, &wm.spaces, link) {
-		if (space->output != seat->focused->output)
+		if (seat->focused && space->output != seat->focused->output)
 			continue;
 		if ((++i) == n)
 			return space;
@@ -117,7 +119,7 @@ static struct Space *nth_space(struct Seat *seat, int n) {
 static struct Space *next_space(struct Seat *seat, bool (*filter)(struct Space *)) {
 	struct Space *target, *space = seat->focused;
 	wl_list_for_each(target, &space->link, link) {
-		if (target->output != seat->focused->output)
+		if (seat->focused && target->output != seat->focused->output)
 			continue;
 		if (&target->link == &wm.spaces)
 			continue;
@@ -130,7 +132,7 @@ static struct Space *next_space(struct Seat *seat, bool (*filter)(struct Space *
 static struct Space *prev_space(struct Seat *seat, bool (*filter)(struct Space *)) {
 	struct Space *target, *space = seat->focused;
 	wl_list_for_each_reverse(target, &space->link, link) {
-		if (target->output != seat->focused->output)
+		if (seat->focused && target->output != seat->focused->output)
 			continue;
 		if (&target->link == &wm.spaces)
 			continue;
@@ -179,7 +181,7 @@ extern void binding_exit(struct Seat *seat, union Arg arg) {
 }
 
 extern void binding_close(struct Seat *seat, union Arg arg) {
-	if (seat->focused->focused != NULL)
+	if (seat->focused && seat->focused->focused)
 		seat->focused->focused->close = true;
 }
 

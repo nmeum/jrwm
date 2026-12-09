@@ -69,6 +69,8 @@ extern void place_output(struct Output *output) {
 	struct Seat *seat;
 	wl_list_for_each(seat, &wm.seats, link) {
 		space = seat->focused;
+		if (!space)
+			continue;
 		if (space->output == NULL || space->output->active != space) {
 			output->active = seat->focused;
 			seat->focused->output = output;
@@ -133,11 +135,14 @@ extern void place_window(struct Window *window) {
 	if (!wl_list_empty(&wm.seats)) {
 		struct Seat *seat = wl_container_of(wm.seats.next, seat, link);
 		window->space = seat->focused;
+		window->last_space = window->space->id;
 	}
 
 	// Fallback: just pick the first Space
-	if (window->space == NULL)
+	if (window->space == NULL) {
 		window->space = wl_container_of(wm.spaces.next, window->space, link);
+		window->last_space = window->space->id;
+	}
 	window->space->focused = window;
 }
 
@@ -313,6 +318,9 @@ extern void manage_seat_focus(struct Seat *seat) {
 		seat->focused->focused = seat->entered;
 	}
 
+	if (!seat->focused)
+		return;
+
 	// Propagate focus information to River
 	if (seat->focused->output != NULL)
 		river_layer_shell_output_v1_set_default(seat->focused->output->ls);
@@ -401,6 +409,9 @@ extern void render_space(struct Space *space) {
 }
 
 extern void render_seat_focus(struct Seat *seat) {
+	if (!seat->focused)
+		return;
+
 	struct Window *window = seat->focused->focused;
 	if (window == NULL || seat->ls_focused)
 		return;

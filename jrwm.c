@@ -125,22 +125,20 @@ extern struct river_workspace_v1 *setup_workspace(struct Space *space, struct Ou
 // Remove a space, if it is idle, not static, and unfocused (or focus can be
 // reassigned)
 extern void collect_space(struct Space *space) {
-	if (space->is_static || !idle_space(space))
-		return;
+	space->output = NULL;
+	river_workspace_v1_destroy(space->workspace);
+	space->workspace = NULL;
 
 	struct Space *r, *replacement = NULL;
 	wl_list_for_each(r, &wm.spaces, link)
 		if (r != space)
 			replacement = r;
-	if (replacement == NULL)
-		return;
 
 	struct Seat *seat;
 	wl_list_for_each(seat, &wm.seats, link)
 		if (seat->focused == space)
 			seat->focused = replacement;
 
-	river_workspace_v1_destroy(space->workspace);
 	wl_list_remove(&space->link);
 	free(space->name);
 	free(space);
@@ -151,6 +149,13 @@ extern void collect_space(struct Space *space) {
 
 static void output_handle_removed(void *data, struct river_output_v1 *obj) {
 	struct Output *output = data;
+
+	struct Space *space, *tmp;
+	wl_list_for_each_safe (space, tmp, &wm.spaces, link) {
+		if (space->output != output)
+			continue;
+		collect_space(space);
+	}
 
 	river_workspace_group_v1_output_remove(output->group, output->obj);
 	river_workspace_group_v1_destroy(output->group);
@@ -392,14 +397,30 @@ static void wm_handle_output(void *data, struct river_window_manager_v1 *obj, st
 	output->group = river_workspace_manager_v1_create_workspace_group(workspace_manager_v1, 0);
 	river_workspace_group_v1_output_add(output->group, output->obj);
 
-	// Pre-allocate static spaces
+	// Allocate static spaces that should exists on every output.
+	struct Space *new_spaces[static_spaces];
 	struct wl_list *spaces = &wm.spaces;
 	int i, sp = (static_spaces < 1 ? 1 : static_spaces);
 	for (i = 0; i < sp; i++) {
 		struct Space *space = create_space(output);
-		space->is_static = (i < static_spaces);
 		wl_list_insert(spaces, &space->link);
 		spaces = &space->link;
+		new_spaces[i] = space;
+	}
+
+	// Set focus of seat, may be NULL if no output was previously available.
+	// TODO: Switch to the last focused space by ID.
+	struct Seat *seat;
+	wl_list_for_each(seat, &wm.seats, link)
+		if (seat->focused == NULL)
+			seat->focused = new_spaces[0];
+
+	// Put the window back on the space it was previously on.
+	struct Window *window;
+	wl_list_for_each(window, &wm.windows, link) {
+		window->space = new_spaces[MIN(window->last_space-1,static_spaces)];
+		if (!window->space->focused)
+			window->space->focused = window;
 	}
 
 	place_output(output);
